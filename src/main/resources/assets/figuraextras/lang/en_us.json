@@ -1,0 +1,13 @@
+{
+  "itemGroup.figuraenhancements": "Example Mod Tab",
+  "block.figuraenhancements.example_block": "Example Block",
+  "item.figuraenhancements.example_item": "Example Item",
+
+  "figuraenhancements.configuration.title": "Figura Enhancements Configs",
+  "figuraenhancements.configuration.section.figuraenhancements.common.toml": "Figura Enhancements Configs",
+  "figuraenhancements.configuration.section.figuraenhancements.common.toml.title": "Figura Enhancements Configs",
+  "figuraenhancements.configuration.items": "Item List",
+  "figuraenhancements.configuration.logDirtBlock": "Log Dirt Block",
+  "figuraenhancements.configuration.magicNumberIntroduction": "Magic Number Text",
+  "figuraenhancements.configuration.magicNumber": "Magic Number"
+}

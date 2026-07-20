@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.riley.figuraextras.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "FiguraLuaRuntimeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
