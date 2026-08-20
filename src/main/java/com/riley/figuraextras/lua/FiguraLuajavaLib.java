@@ -16,6 +16,7 @@ public class FiguraLuajavaLib extends LuajavaLib {
 
     private boolean isAllowed(String name) {
         return name.equals("com.riley.figuraextras.video.VideoPlayer")
+            || name.equals("com.riley.figuraextras.video.VideoLoader")
             || name.equals("com.riley.figuraextras.video.AudioExtractor");
     }
 }
