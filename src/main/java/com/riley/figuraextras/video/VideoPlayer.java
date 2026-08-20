@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class VideoPlayer {
@@ -23,6 +25,7 @@ public class VideoPlayer {
     private static final int[] BAR_TEXT = {35, 95, 220, 255};
     private static final String BAR_LABEL = "SUSHI TV";
     private static final int BUFFER_COUNT = 3;
+    private static final Set<VideoPlayer> LIVE = ConcurrentHashMap.newKeySet();
 
     private static final Map<Character, String[]> FONT = new HashMap<>();
     static {
@@ -74,6 +77,13 @@ public class VideoPlayer {
             videoBuffers[i] = ByteBuffer.allocateDirect(videoFrameSize);
         }
         Runtime.getRuntime().addShutdownHook(new Thread(this::close));
+        LIVE.add(this);
+    }
+
+    public static void closeAll() {
+        for (VideoPlayer player : LIVE) {
+            player.close();
+        }
     }
 
     public boolean paintFrame(Object figuraTexture) {
@@ -111,6 +121,7 @@ public class VideoPlayer {
             decodeThread = null;
         }
         latestIndex.set(-1);
+        LIVE.remove(this);
     }
 
     private boolean startDecodeThread() {

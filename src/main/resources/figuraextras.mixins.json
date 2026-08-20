@@ -3,7 +3,8 @@
   "package": "com.riley.figuraextras.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "FiguraLuaRuntimeMixin"
+    "FiguraLuaRuntimeMixin",
+    "AvatarCleanMixin"
   ],
   "injectors": {
     "defaultRequire": 1
