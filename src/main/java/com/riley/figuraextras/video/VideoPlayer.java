@@ -3,8 +3,11 @@ package com.riley.figuraextras.video;
 import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
@@ -15,6 +18,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class VideoPlayer {
 
@@ -26,6 +31,7 @@ public class VideoPlayer {
     private static final String BAR_LABEL = "SUSHI TV";
     private static final int BUFFER_COUNT = 3;
     private static final Set<VideoPlayer> LIVE = ConcurrentHashMap.newKeySet();
+    private static final Pattern DURATION_PATTERN = Pattern.compile("Duration: (\\d+):(\\d+):(\\d+(?:\\.\\d+)?)");
 
     private static final Map<Character, String[]> FONT = new HashMap<>();
     static {
@@ -54,6 +60,11 @@ public class VideoPlayer {
     private ReadableByteChannel channel;
     private Thread decodeThread;
     private volatile boolean running;
+    private volatile boolean paused;
+    private volatile boolean closed;
+    private volatile double currentTime;
+    private volatile double videoDuration = -1.0;
+    private volatile long playbackStartedAt;
     private boolean failed;
     private Field textureField;
     private Field pixelsField;
@@ -78,6 +89,7 @@ public class VideoPlayer {
         }
         Runtime.getRuntime().addShutdownHook(new Thread(this::close));
         LIVE.add(this);
+        startDurationProbe();
     }
 
     public static void closeAll() {
@@ -88,6 +100,7 @@ public class VideoPlayer {
 
     public boolean paintFrame(Object figuraTexture) {
         if (failed) return false;
+        if (paused) return true;
         try {
             if (decodeThread == null && !startDecodeThread()) {
                 failed = true;
@@ -114,7 +127,9 @@ public class VideoPlayer {
     }
 
     public void close() {
+        closed = true;
         running = false;
+        paused = true;
         stopProcess();
         if (decodeThread != null) {
             decodeThread.interrupt();
@@ -124,9 +139,38 @@ public class VideoPlayer {
         LIVE.remove(this);
     }
 
+    public void pause() {
+        if (closed || paused) return;
+        currentTime = getCurrentTime();
+        paused = true;
+        running = false;
+        stopProcess();
+        if (decodeThread != null) {
+            decodeThread.interrupt();
+            decodeThread = null;
+        }
+    }
+
+    public void resume() {
+        if (closed || failed) return;
+        paused = false;
+    }
+
+    public double getVideoDuration() {
+        return videoDuration;
+    }
+
+    public double getCurrentTime() {
+        if (paused || !running || playbackStartedAt == 0) return currentTime;
+        double elapsed = (System.nanoTime() - playbackStartedAt) / 1_000_000_000.0;
+        double time = currentTime + elapsed;
+        return videoDuration >= 0 ? Math.min(time, videoDuration) : time;
+    }
+
     private boolean startDecodeThread() {
         if (!start()) return false;
         running = true;
+        playbackStartedAt = System.nanoTime();
         decodeThread = new Thread(this::decodeLoop, "figuraextras-video-decoder");
         decodeThread.setDaemon(true);
         decodeThread.start();
@@ -146,6 +190,7 @@ public class VideoPlayer {
             }
             if (!ok) {
                 if (!running) break;
+                currentTime = getCurrentTime();
                 stopProcess();
                 if (!start()) {
                     failed = true;
@@ -259,6 +304,10 @@ public class VideoPlayer {
         List<String> command = new ArrayList<>();
         command.add(ffmpegPath);
         command.add("-re");
+        if (currentTime > 0) {
+            command.add("-ss");
+            command.add(String.valueOf(currentTime));
+        }
         command.add("-i");
         command.add(videoPath);
         command.add("-loglevel");
@@ -285,6 +334,36 @@ public class VideoPlayer {
             channel = Channels.newChannel(process.getInputStream());
         }
         return true;
+    }
+
+    private void startDurationProbe() {
+        Thread probeThread = new Thread(() -> {
+            List<String> command = List.of(ffmpegPath, "-i", videoPath, "-f", "null", "-");
+            Process probe = null;
+            try {
+                probe = new ProcessBuilder(command).redirectErrorStream(false).start();
+                try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(probe.getErrorStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        Matcher matcher = DURATION_PATTERN.matcher(line);
+                        if (matcher.find()) {
+                            videoDuration = Integer.parseInt(matcher.group(1)) * 3600.0
+                                + Integer.parseInt(matcher.group(2)) * 60.0
+                                + Double.parseDouble(matcher.group(3));
+                            break;
+                        }
+                    }
+                }
+                probe.destroyForcibly();
+            } catch (IOException e) {
+                System.err.println("[figuraextras] could not determine video duration: " + e);
+            } finally {
+                if (probe != null) probe.destroyForcibly();
+            }
+        }, "figuraextras-video-duration");
+        probeThread.setDaemon(true);
+        probeThread.start();
     }
 
     private void stopProcess() {
