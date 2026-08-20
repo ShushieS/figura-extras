@@ -15,7 +15,7 @@ public class FiguraLuajavaLib extends LuajavaLib {
     }
 
     private boolean isAllowed(String name) {
-        return name.startsWith("net.minecraft.client.Minecraft")
-            || name.startsWith("net.minecraft.client.player.LocalPlayer");
+        return name.equals("com.riley.figuraextras.video.VideoPlayer")
+            || name.equals("com.riley.figuraextras.video.AudioExtractor");
     }
 }
